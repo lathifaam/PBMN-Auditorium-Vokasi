@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PBMN Vokasi</title>
+<meta name="claude:search" content="Sistem informasi inventaris ruangan Auditorium Gedung Vokasi 2: dashboard kondisi barang, denah interaktif kursi dan perlengkapan, daftar barang per unit dengan QR, rekonsiliasi dengan DBR, pemeliharaan, formulir DBR otomatis dan menu aduan kerusakan. Tampilan panel samping hijau seperti aplikasi manajemen aset.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tenang, administratif, seperti aplikasi aset kampus yang sudah dipakai
+   IDEA: kartu inventaris + denah ruang yang menyala saat barang dicari
+   PICTURE: denah auditorium berwarna per kondisi kursi
+   COLOUR and TYPE: hijau tua (pilihan Lathifa) + putih, oranye/merah hanya untuk rusak; Plus Jakarta Sans
+   LAYOUT: panel samping menu, isi satu kolom lebar, kartu ringkas di atas */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7f5,#0d1612);--card:light-dark(#fff,#15211b);--ink:light-dark(#14241c,#e5efe9);--sub:light-dark(#5b6e64,#9db3a7);--line:light-dark(#dde6e0,#26362d);--g:#1f6b45;--g2:light-dark(#e3f1e8,#1b3a2a);--side:#123f2a;--rr:#e58a1f;--rb:#c9372c;--blue:#2f6fd6;--hl:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}h1{font-size:clamp(24px,3vw,32px);font-weight:800}h2{font-size:18px;font-weight:700}
+button,input,select{font:inherit;color:inherit}a{color:var(--g)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#e6f2ea;padding:22px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 18px}.brand b{font-size:17px;display:block}.brand small{color:#a9c9b6;font-size:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:#2d8a5b;display:grid;place-items:center;flex:none}
+nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;color:#d3e6da;text-decoration:none;font-weight:600;min-height:44px}
+nav a:hover{background:#ffffff14}nav a.on{background:#fff;color:var(--side)}
+nav svg{width:18px;height:18px;flex:none}
+.src{margin:18px 8px 0;font-size:12px;color:#a9c9b6}.src i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5b02a;margin-right:6px}.src.live i{background:#58d68d}
+main{padding:clamp(18px,3vw,36px);max-width:1280px;width:100%}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:20px}
+.top p{margin:4px 0 0;color:var(--sub)}
+.mtoggle{display:none}
+@media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;height:auto;padding:12px}.brand{padding-bottom:8px}nav{display:flex;overflow-x:auto;gap:4px}nav a{flex:none;padding:8px 12px}.src{display:none}}
+</style>
+<div class="app">
+<aside class="side">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" width="22" fill="none" stroke="#fff" stroke-width="2"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/></svg></div><div><b>PBMN Vokasi</b><small>Inventaris Auditorium · V02-0105</small></div></div>
+  <nav id="nav"></nav>
+  <div class="src" id="src"><i></i>Memuat data…</div>
+  <p class="src" style="opacity:.85">Prototipe tugas individu PBMN · Lathifa Ansha Mazaya, Administrasi Keuangan Publik. Bukan sistem resmi Sarpras.</p>
+</aside>
+<main id="main"><p>Memuat…</p></main>
+</div>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.kpi span{color:var(--sub);font-size:13px}.kpi b{display:block;font-size:clamp(20px,2.1vw,28px);font-weight:800;margin-top:2px}.kpi small{color:var(--sub);font-size:12px}
+.kpi.warn b{color:var(--rr)}.kpi.bad b{color:var(--rb)}
+.two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}@media(max-width:1000px){.two{grid-template-columns:1fr}}
+.search{display:flex;gap:8px;align-items:center;background:var(--card);border:1.5px solid var(--g);border-radius:12px;padding:4px 6px 4px 12px;min-width:min(380px,100%)}
+.search input{border:0;background:none;outline:none;padding:9px 4px;font-size:16px;flex:1}
+.btn{border:0;background:var(--g);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer;min-height:42px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.ghost{background:var(--g2);color:var(--ink)}.btn:focus-visible,input:focus-visible,select:focus-visible,nav a:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+select,.inp{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;min-height:42px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:6px 12px;cursor:pointer;font-size:13px;min-height:34px}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+table{width:100%;border-collapse:collapse}th{font-size:12px;color:var(--sub);text-align:left;font-weight:700;padding:8px;border-bottom:2px solid var(--line);white-space:nowrap}td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--g2)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700;background:var(--g2);color:var(--g);white-space:nowrap}
+.tag.rr{background:#fdebd5;color:#9a5308}.tag.rb{background:#f9dcd9;color:#a02a20}.tag.gr{background:light-dark(#eceff1,#2a3430);color:var(--sub)}.tag.bl{background:#dce8fb;color:#1d4fa3}
+.bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--g);border-radius:9px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}.mt{margin-top:14px}.sub{color:var(--sub);font-size:13px}
+.list li{padding:8px 0;border-bottom:1px solid var(--line)}.list{list-style:none;margin:0;padding:0}
+.note{font-size:12.5px;color:var(--sub);margin-top:10px}
+.res{border:2px solid var(--g)}.resg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px}.media{display:flex;gap:16px;align-items:start;flex-wrap:wrap}.media p{margin:6px 0 0;text-align:center}
+.ph{display:block;width:200px;height:200px;border-radius:10px;overflow:hidden;background:var(--g2)}.ph img{width:100%;height:100%;object-fit:cover}.ph span,.ph0{display:grid;place-items:center;width:200px;height:200px;border-radius:10px;background:var(--g2);color:var(--sub);font-size:13px;text-align:center;padding:10px}
+.rqr{background:#fff;padding:8px;border-radius:10px;width:156px;height:156px}.rqr img,.rqr canvas{width:140px;height:140px}
+@media(max-width:700px){.resg{grid-template-columns:1fr}}
+</style>
+
+<style>
+.denah{position:relative;display:grid;grid-template-columns:repeat(50,minmax(0,1fr));grid-template-rows:repeat(58,minmax(0,1fr));aspect-ratio:50/52;width:100%;background:var(--card);border:2px solid var(--ink);border-radius:6px;padding:4px}
+.denah .lv{border-radius:2px}
+.it{display:grid;place-items:center;text-align:center;font-size:clamp(6px,.75vw,10px);line-height:1.05;font-weight:700;border-radius:4px;background:light-dark(#e4ebe7,#22302a);color:var(--ink);overflow:hidden;cursor:pointer;margin:1px;padding:1px;border:1px solid transparent}
+.it.k{background:#3a9b67;color:#fff}.it.k.blue{background:var(--blue)}.it.k.rr{background:var(--rr)}.it.k.rb{background:var(--rb)}
+.it.win{background:light-dark(#cfe3f5,#24384a);font-weight:600}.it.path{background:none;border:1px dashed var(--line);color:var(--sub);cursor:default}
+.it.hit{outline:3px solid var(--hl);outline-offset:0;box-shadow:0 0 0 4px #ffd40066;z-index:2;animation:pulse 1.2s ease-in-out 3}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ffd40033}}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--sub);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}
+</style>
+
+<style>
+.drawer{position:fixed;inset:0;background:#0007;display:none;z-index:20;justify-content:flex-end}
+.drawer.open{display:flex}
+.dpanel{background:var(--card);width:min(440px,100%);height:100%;overflow:auto;padding:22px;box-shadow:-10px 0 30px #0004}
+.dl{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 12px;font-size:14px;margin-top:14px}.dl dt{color:var(--sub)}.dl dd{margin:0;font-weight:600}
+.qrbox{display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap}.qrbox canvas,.qrbox img{width:150px;height:150px;background:#fff;padding:6px;border-radius:8px}
+.photo{margin-top:16px;border-radius:10px;overflow:hidden;background:var(--g2);min-height:60px}.photo img{width:100%;display:block}
+.x{float:right;background:var(--g2);border:0;border-radius:10px;width:42px;height:42px;cursor:pointer;font-size:20px}
+</style>
+
+<style>
+.form-dbr{background:#fff;color:#111;padding:28px 30px;border-radius:6px;font-family:"Times New Roman",serif;position:relative;overflow:hidden;max-width:900px}
+.form-dbr .kop{text-align:center;border-bottom:3px double #111;padding-bottom:8px;line-height:1.3}.form-dbr .kop b{display:block}
+.form-dbr h3{text-align:center;margin:14px 0 10px;font-size:16px;letter-spacing:.02em}
+.form-dbr .id{display:grid;grid-template-columns:1fr 1fr;gap:2px 20px;font-size:13px;margin-bottom:10px}
+.form-dbr table{font-size:12px}.form-dbr th,.form-dbr td{border:1px solid #111;padding:4px 6px;color:#111}.form-dbr th{text-align:center;white-space:normal}
+.form-dbr .ttd{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px;font-size:13px}.form-dbr .ttd div{min-height:110px;display:flex;flex-direction:column;justify-content:space-between}
+.wm{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:800 90px/1 "Plus Jakarta Sans",sans-serif;color:#1f6b4514;transform:rotate(-24deg)}
+@media print{body *{visibility:hidden}.form-dbr,.form-dbr *{visibility:visible}.form-dbr{position:absolute;left:0;top:0;width:100%;max-width:none;padding:0}}
+</style>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="true"><div class="dpanel" id="dpanel"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+/* ===== PENGATURAN — isi setelah Google Sheets & Google Form siap ===== */
+const CONFIG={
+  // File > Bagikan > Publikasikan ke web > pilih tab "Dataset" > format CSV. Tempel link-nya di sini.
+  DATASET_CSV:'',
+  // Link Google Form aduan (tombol "Buat Aduan").
+  FORM_URL:'https://forms.gle/yu636nb2aNaP4HVT8',
+  // Link isian otomatis ruangan: buka Form > ⋮ > Dapatkan link isian otomatis, isi kolom Ruangan "V02-0105", salin link-nya.
+  FORM_PREFILL:'https://docs.google.com/forms/d/e/1FAIpQLScaoCvF5bgcszagFiTrrdlmsdNyFIN5ogxmK0uM-DCKXditBQ/viewform?usp=pp_url&entry.2058064573=',
+  // Isi kolom Ruangan yang terisi otomatis.
+  FORM_RUANG:'Auditorium / V02-0105',
+  // Tab jawaban Form yang dipublikasikan sebagai CSV (untuk halaman Status Aduan).
+  ADUAN_CSV:'',
+  // Alamat web ini setelah di-hosting (untuk isi QR). Kosong = QR berisi kode unit saja.
+  BASE_URL:'',
+  // Tanggal pemeriksaan fisik berikutnya (awal libur semester), format 2027-01-18. Kosong = tidak ditampilkan.
+  NEXT_CHECK:''
+};
+/* ===================================================================== */
+let D=null,U=[],LIVE=false,Q='';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rp=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
+const tgl=s=>{if(!s)return '-';const[y,m,d]=String(s).slice(0,10).split('-').map(Number);if(!d)return esc(s);return d+' '+['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][m-1]+' '+y};
+const ICON={dashboard:'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z',denah:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',data:'M4 6h16M4 12h16M4 18h16',scan:'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 12h10',rekon:'M7 4v16M17 4v16M4 8h6M14 16h6',pemeliharaan:'M14 7l3-3 3 3-3 3M17 4l-9 9-4 1 1-4 9-9',catatan:'M6 3h9l4 4v14H6zM9 12h6M9 16h6',formulir:'M6 2h12v20H6zM9 7h6M9 11h6M9 15h4',aduan:'M12 3l9 16H3zM12 10v4M12 17v.5'};
+const VIEWS=[['dashboard','Dashboard'],['denah','Denah'],['data','Data Inventaris'],['scan','Scan QR'],['rekon','Rekonsiliasi'],['pemeliharaan','Pemeliharaan'],['catatan','Catatan Data'],['formulir','Formulir DBR'],['aduan','Aduan']];
+$('#nav').innerHTML=VIEWS.map(([k,t])=>`<a href="#${k}" data-v="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${ICON[k]}"/></svg>${t}</a>`).join('');
+
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows}
+function fromSheet(rows){const h=rows.findIndex(r=>r.includes('Kode Unit'));if(h<0)return null;const H=rows[h];const ix=n=>H.indexOf(n);
+  const map={kode:'Kode Unit',kel:'Kode Kelompok',nama:'Nama Barang',var:'Varian',kat:'Kategori',pos:'Posisi Standar',lvl:'Level',kond:'Kondisi',tgl:'Tanggal Cek',foto:'Link Foto',cat:'Catatan'};
+  const out=[];for(const r of rows.slice(h+1)){const o={};for(const k in map)o[k]=(r[ix(map[k])]||'').trim();if(/^V\d/.test(o.kode))out.push(o)}return out.length?out:null}
+async function load(){
+  try{const r=await fetch('data.json');D=await r.json()}catch(e){$('#main').innerHTML='<div class="card">Data tidak dapat dimuat. Pastikan file data.json berada di folder yang sama dengan halaman ini.</div>';return}
+  U=D.units;
+  if(CONFIG.DATASET_CSV){try{const r=await fetch(CONFIG.DATASET_CSV,{cache:'no-store'});const u=fromSheet(parseCSV(await r.text()));if(u){U=u;LIVE=true}}catch(e){}}
+  $('#src').className='src'+(LIVE?' live':'');$('#src').innerHTML='<i></i>'+(LIVE?'Data langsung dari Google Sheets':'Data salinan Excel · '+tgl(D.gen));
+  route();
+}
+/* ---- helpers ---- */
+const norm=s=>' '+String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
+function hasAll(hay,q){return q.split(/\s+/).every(w=>w.length<=3?hay.includes(' '+w+' ')||hay.includes(' '+w):hay.includes(w))}
+function score(u,q){q=q.trim().toLowerCase();if(!q)return 9;const nm=norm(u.nama+' '+u.var);if(hasAll(nm,q))return norm(u.nama).trim()===q?0:1;if(hasAll(norm([u.kode,u.kel,u.nama,u.var,u.kat,u.pos,u.lvl,u.kond].join(' ')),q))return 2;if(hasAll(norm(u.cat),q))return 3;return 9}
+let _mq=null,_mx=9;
+function match(u,q){if(_mq!==q){_mq=q;_mx=Math.min(...U.map(x=>score(x,q)));_mx=_mx<=2?2:_mx}const sc=score(u,q);return sc<9&&sc<=_mx}
+const ranked=q=>U.filter(u=>match(u,q)).sort((a,b)=>score(a,q)-score(b,q));
+const kcls=k=>/berat/i.test(k)?'rb':/ringan/i.test(k)?'rr':'';
+const ktag=k=>`<span class="tag ${kcls(k)}">${esc(k||'-')}</span>`;
+const groups=()=>{const g={};for(const u of U){(g[u.kel]??={kel:u.kel,nama:u.nama,kat:u.kat,n:0,b:0,rr:0,rb:0,units:[]});const x=g[u.kel];x.n++;x.units.push(u);if(/berat/i.test(u.kond))x.rb++;else if(/ringan/i.test(u.kond))x.rr++;else x.b++}return g};
+const driveId=l=>(String(l||'').match(/\/d\/([\w-]+)/)||String(l||'').match(/id=([\w-]+)/)||[])[1];
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+function stats(){const dbrU=U.filter(u=>u.kat==='DBR'),bg=U.filter(u=>/Bangunan/.test(u.kat)),rus=U.filter(u=>/rusak/i.test(u.kond)&&!/Sementara/.test(u.kat));return{dbrU,bg,rus}}
+function lapCount(kel){return U.filter(u=>u.kel===kel).length}
+const REK_KEL={'Kursi Kuliah Chitose':['V02-0105-01'],'Podium / Mimbar':['V02-0105-02'],'Sofa 2 Seat':['V02-0105-03'],'Meja Kaca':['V02-0105-05'],'Videotron':['V02-0105-16']};
+function rekRows(){return D.rek.map(r=>{const ks=REK_KEL[r.lapNama];if(ks&&typeof r.dbr==='number'){const lap=ks.reduce((a,k)=>a+lapCount(k),0);const st=lap===r.dbr?'Sesuai':lap>r.dbr?'Lebih '+(lap-r.dbr):'Kurang '+(r.dbr-lap);return{...r,lap,status:lap===0&&r.dbr>0?'Tidak ditemukan':st}}return r})}
+const stCls=s=>/^Sesuai/.test(s)?'':/Komponen/.test(s)?'gr':/^Lebih|^Belum/.test(s)?'rr':'rb';
+
+/* ---- views ---- */
+const V={};
+let SEL=0;
+function photoHTML(u){const id=driveId(u.foto);if(!id)return '<div class="ph0">Belum ada foto</div>';return `<a href="${esc(u.foto)}" target="_blank" rel="noopener" class="ph"><img alt="Foto ${esc(u.nama)}" src="https://drive.google.com/thumbnail?id=${esc(id)}&sz=w600" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'Foto tidak dapat ditampilkan · buka di Drive'}))"></a>`}
+function resultCard(){const hits=ranked(Q);if(!hits.length)return `<div class="card mt">Tidak ada aset yang cocok dengan “${esc(Q)}”. Coba kata lain, misalnya K37, sofa, AC, rusak.</div>`;if(SEL>=hits.length)SEL=0;const u=hits[SEL];const sib=U.filter(x=>x.kel===u.kel);
+ return `<div class="card mt res"><div class="row"><h2>${hits.length} aset cocok dengan “${esc(Q)}”</h2><button class="btn ghost" id="clr">Hapus pencarian</button></div><div class="resg mt"><div><span class="tag">${esc(u.kat)}</span><h3 style="font-size:20px;margin:8px 0 2px">${esc(u.nama)}${u.var&&u.var!=='-'?' · '+esc(u.var):''}</h3><p class="sub" style="margin:0">${esc(u.kode)}</p><dl class="dl"><dt>Kondisi</dt><dd>${ktag(u.kond)}</dd><dt>Posisi standar</dt><dd>${esc(u.pos||'-')}</dd><dt>Level</dt><dd>${esc(u.lvl||'-')}</dd><dt>Tanggal cek</dt><dd>${tgl(u.tgl)}</dd><dt>Jumlah sejenis</dt><dd>${sib.length} unit · ${sib.filter(x=>/rusak/i.test(x.kond)).length} rusak</dd>${u.cat?`<dt>Catatan</dt><dd>${esc(u.cat)}</dd>`:''}</dl></div><div class="media"><div>${photoHTML(u)}<p class="sub">Foto barang</p></div><div><div id="rqr" class="rqr"></div><p class="sub">QR kode unit</p></div></div></div>${hits.length>1?`<div class="mt"><p class="sub" style="margin:0 0 6px">Hasil lain — klik untuk melihat</p><div class="chips">${hits.slice(0,30).map((h,i)=>`<button class="chip ${i===SEL?'on':''}" data-sel="${i}">${esc(h.kel==='V02-0105-01'?h.pos:h.nama+' '+h.kode.slice(-3))}</button>`).join('')}${hits.length>30?`<a class="chip" href="#data">+${hits.length-30} lainnya di Data Inventaris</a>`:''}</div></div>`:''}</div>`}
+function drawQR(el,code){if(!el)return;el.innerHTML='';try{new QRCode(el,{text:(CONFIG.BASE_URL?CONFIG.BASE_URL.replace(/#.*$/,'')+'#':'')+code,width:140,height:140,correctLevel:QRCode.CorrectLevel.M})}catch(e){el.textContent=code}}
+V.dashboard=()=>{const{dbrU,bg,rus}=stats();const rk=rekRows();const beda=rk.filter(r=>!/^Sesuai|Komponen/.test(r.status||''));const kursi=U.filter(u=>u.kel==='V02-0105-01').length;const sel=(kursi-(D.rek[0].dbr||0))*D.nil.harga;
+  const kond={Baik:0,'Rusak Ringan':0,'Rusak Berat':0};U.forEach(u=>{const k=/berat/i.test(u.kond)?'Rusak Berat':/ringan/i.test(u.kond)?'Rusak Ringan':'Baik';kond[k]++});
+  const cats=[['DBR',dbrU.length],['Bangunan & Utilitas',bg.length],['Sementara (kegiatan)',U.filter(u=>/Sementara/.test(u.kat)).length]];const mx=Math.max(...cats.map(c=>c[1]));
+  return `<div class="top"><div><h1>${beda.length} jenis barang belum sesuai DBR 2026</h1><p>Auditorium Gedung Vokasi 2 · ${U.length} unit tercatat dari cek fisik ${tgl(U[0]?.tgl)}</p></div>${searchBox()}</div>${Q?resultCard():''}
+  <div class="grid kpis mt"><div class="card kpi"><span>Unit DBR</span><b>${dbrU.length}</b><small>barang inventaris ruangan</small></div><div class="card kpi"><span>Komponen gedung</span><b>${bg.length}</b><small>dicatat di aset gedung</small></div><div class="card kpi ${rus.length?'warn':''}"><span>Rusak</span><b>${rus.length}</b><small>${rus.map(u=>esc(u.pos||u.kode)).join(', ')||'tidak ada'}</small></div><div class="card kpi bad"><span>Beda dengan DBR 2026</span><b>${beda.length} jenis</b><small>lihat Rekonsiliasi</small></div></div>
+  <div class="grid two mt"><div class="card"><div class="row"><h2>Denah standar</h2><a href="#denah" class="sub">Buka denah penuh</a></div><div class="mt">${denahHTML()}</div>${legend()}</div>
+  <div class="grid" style="align-content:start"><div class="card"><h2>Kondisi barang</h2>${donut(kond)}</div>
+  <div class="card"><h2>Kategori aset</h2>${cats.map(([k,n])=>`<div class="mt"><div class="row"><span>${k}</span><b class="num">${n}</b></div><div class="bar"><i style="width:${n/mx*100}%"></i></div></div>`).join('')}</div>
+  <div class="card"><h2>Temuan utama</h2><ul class="list">${rus.map(u=>`<li><a href="#${u.kode}">${esc(u.nama)} ${esc(u.pos)}</a> ${ktag(u.kond)}</li>`).join('')}${beda.slice(0,4).map(r=>`<li>${esc(r.lapNama)} <span class="tag ${stCls(r.status)}">${esc(r.status)}</span></li>`).join('')}</ul>${CONFIG.NEXT_CHECK?`<p class="note">Pemeriksaan fisik berikutnya: <b>${tgl(CONFIG.NEXT_CHECK)}</b> (awal libur semester)</p>`:''}</div></div></div>`};
+function donut(k){const tot=Object.values(k).reduce((a,b)=>a+b,0)||1;const col={Baik:'#3a9b67','Rusak Ringan':'var(--rr)','Rusak Berat':'var(--rb)'};let a=0;const R=52,C=2*Math.PI*R;
+  const arcs=Object.entries(k).filter(([,n])=>n).map(([n,v])=>{const l=v/tot*C;const s=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${col[n]}" stroke-width="20" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-a}" transform="rotate(-90 70 70)"/>`;a+=l;return s}).join('');
+  return `<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap" class="mt"><svg viewBox="0 0 140 140" width="130" height="130">${arcs}<text x="70" y="68" text-anchor="middle" font-size="24" font-weight="800" fill="currentColor">${k.Baik}</text><text x="70" y="86" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">baik</text></svg><div>${Object.entries(k).map(([n,v])=>`<div><i style="display:inline-block;width:11px;height:11px;border-radius:3px;background:${col[n]};margin-right:6px"></i>${n}: <b>${v}</b></div>`).join('')}</div></div>`}
+const searchBox=()=>`<form class="search" id="sf" role="search"><svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" placeholder="Cari: K37, biru, rusak, AC, sofa…" value="${esc(Q)}" aria-label="Cari barang"><button class="btn" type="submit">Cari</button></form>`;
+const DMAP=[[/^K(\d+)$/,m=>'V02-0105-01-'+String(m[1]).padStart(3,'0')],[/Sound BMB/i,'V02-0105-19'],[/Foto Presiden/i,'V02-0105-07'],[/VIDEOTRON/i,'V02-0105-16'],[/Garuda/i,'V02-0105-08'],[/Vas Bunga/i,'V02-0105-10'],[/Bendera/i,'V02-0105-09'],[/SOFA DOUBLE/i,'V02-0105-03'],[/PODIUM/i,'V02-0105-02'],[/SOFA SINGLE/i,'V02-0105-04'],[/MEJA KACA/i,'V02-0105-05'],[/Tanaman/i,'V02-0105-11'],[/PINTU SINGLE/i,'V02-0105-25'],[/PINTU DOUBLE/i,'V02-0105-24'],[/Jendela Double/i,'V02-0105-22'],[/Jendela Single/i,'V02-0105-23'],[/^R\d$/,'V02-0105-15'],[/^AC$/,'V02-0105-14'],[/KACA MONITORING/i,'V02-0105-21']];
+function dkey(t){for(const[re,v]of DMAP){const m=t.match(re);if(m)return typeof v=='function'?v(m):v}return''}
+const SHORT=[[/AC(\d)/,'AC$1'],[/^Jendela/i,''],[/^Vas Bunga/i,'Vas'],[/^Bendera/i,'B'],[/^Sound BMB/i,'SPK'],[/^Foto Presiden/i,'Foto'],[/^Tanaman/i,'Pot'],[/^PINTU SINGLE/i,'Pintu'],[/^PODIUM/i,'Podium'],[/^KACA MONITORING.*/i,'Kaca monitoring'],[/^PINTU DOUBLE/i,'Pintu double']];
+function short(t){for(const[re,v]of SHORT){const m=t.match(re);if(m)return t.replace(/.*/,()=>v.replace('$1',m[1]||''))}return t}
+function denahHTML(){const byCode=Object.fromEntries(U.map(u=>[u.kode,u]));const hits=Q?new Set(U.filter(u=>match(u,Q)).flatMap(u=>[u.kode,u.kel])):new Set();
+  const lv=`<div class="lv" style="grid-area:22/2/36/50;background:light-dark(#eef2ef,#18231d)"></div><div class="lv" style="grid-area:38/2/56/50;background:light-dark(#e2e8e4,#1d2a23)"></div>`;
+  return `<div class="denah" id="dn">${lv}${D.denah.filter(i=>!/^Denah|^DENAH/.test(i.t)).map(i=>{const k=dkey(i.t);const u=byCode[k];let c='it';if(/^K\d+$/.test(i.t)){c+=' k';if(u){if(/biru/i.test(u.var))c+=' blue';c+=' '+kcls(u.kond)}}else if(/Jendela/i.test(i.t))c+=' win';else if(/LORONG|TANGGA/i.test(i.t))c+=' path';
+    const hit=k&&(hits.has(k)||(/^Jendela Double & AC/.test(i.t)&&hits.has('V02-0105-14')))?' hit':'';
+    return `<div class="${c}${hit}" style="grid-area:${i.r}/${i.c}/span ${i.h}/span ${i.w}" ${k?`data-k="${k}"`:''} title="${esc(i.t+(u?' · '+u.kond:''))}">${esc(short(i.t))}</div>`}).join('')}</div>`}
+const legend=()=>`<div class="legend"><span><i style="background:#3a9b67"></i>Kursi baik</span><span><i style="background:var(--blue)"></i>Biru (K91–K94)</span><span><i style="background:var(--rr)"></i>Rusak ringan</span><span><i style="background:var(--rb)"></i>Rusak berat</span><span><i style="background:var(--hl)"></i>Hasil pencarian</span><span>Atas = depan ruangan</span></div>`;
+V.denah=()=>{const n=Q?U.filter(u=>match(u,Q)):[];return `<div class="top"><div><h1>Denah standar 2 Desember 2026</h1><p>Acuan saat merapikan ruangan setelah kegiatan. Klik barang untuk detail.</p></div>${searchBox()}</div><div class="card">${Q?`<p class="sub" style="margin:0 0 10px">${n.length} unit cocok dengan “${esc(Q)}”</p>`:''}${denahHTML()}${legend()}<p class="note">Level lantai: putih = level 1 (panggung), abu muda = level 2 (K1–K48), abu tua = level 3 (K49–K98).</p></div>`};
+
+let F={kat:'',kond:'',kel:''};
+V.data=()=>{const g=groups();const rows=U.filter(u=>(!Q||match(u,Q))&&(!F.kat||u.kat===F.kat)&&(!F.kond||u.kond===F.kond)&&(!F.kel||u.kel===F.kel));const kats=[...new Set(U.map(u=>u.kat))];const konds=[...new Set(U.map(u=>u.kond))];
+  return `<div class="top"><div><h1>Data inventaris per unit</h1><p>${rows.length} dari ${U.length} unit · klik baris untuk QR & foto</p></div>${searchBox()}</div>
+  <div class="card"><div class="row" style="flex-wrap:wrap;justify-content:start;gap:10px"><select id="fk"><option value="">Semua kategori</option>${kats.map(k=>`<option ${F.kat===k?'selected':''}>${esc(k)}</option>`).join('')}</select><select id="fc"><option value="">Semua kondisi</option>${konds.map(k=>`<option ${F.kond===k?'selected':''}>${esc(k)}</option>`).join('')}</select><select id="fg"><option value="">Semua jenis barang</option>${Object.values(g).map(x=>`<option value="${x.kel}" ${F.kel===x.kel?'selected':''}>${esc(x.nama)} (${x.n})</option>`).join('')}</select>${Q||F.kat||F.kond||F.kel?'<button class="btn ghost" id="fr">Reset</button>':''}</div>
+  <div class="scroll mt"><table class="stack"><thead><tr><th>Kode unit</th><th>Nama barang</th><th>Varian</th><th>Kategori</th><th>Posisi standar</th><th>Kondisi</th><th>Tgl cek</th></tr></thead><tbody>${rows.map(u=>`<tr class="click" data-u="${esc(u.kode)}"><td><b>${esc(u.kode)}</b></td><td>${esc(u.nama)}</td><td>${esc(u.var)}</td><td>${esc(u.kat)}</td><td>${esc(u.pos)}</td><td>${ktag(u.kond)}</td><td class="num">${tgl(u.tgl)}</td></tr>`).join('')||'<tr><td colspan="7">Tidak ada unit yang cocok.</td></tr>'}</tbody></table></div></div>`};
+
+V.scan=()=>`<div class="top"><div><h1>Scan QR barang</h1><p>Arahkan kamera ke label QR, atau unggah foto label.</p></div></div>
+ <div class="grid two"><div class="card"><div id="reader" style="max-width:420px"></div><div class="row mt" style="justify-content:start;flex-wrap:wrap"><button class="btn" id="cam">Buka kamera</button><label class="btn ghost">Unggah foto QR<input type="file" accept="image/*" id="qf" hidden></label></div><p class="note" id="scanmsg">${inFrame?'Kamera tidak diizinkan di pratinjau ini. Unggah foto QR masih bisa dipakai; kamera aktif setelah web di-hosting.':''}</p></div>
+ <div class="card"><h2>Atau ketik kode unit</h2><form id="mf" class="row mt"><input class="inp" id="mk" placeholder="V02-0105-01-037" style="flex:1"><button class="btn">Buka</button></form><p class="note">Kode unit = gedung & ruang (V02-0105) – kelompok barang – nomor urut.</p></div></div>`;
+
+V.rekon=()=>{const rk=rekRows();const cnt=re=>rk.filter(r=>re.test(r.status||'')).length;
+ return `<div class="top"><div><h1>Rekonsiliasi DBR 2026, sistem aset, dan lapangan</h1><p>Pembanding utama: DBR Sekolah Vokasi per 1 Januari 2026.</p></div></div>
+ <div class="grid kpis"><div class="card kpi"><span>Sesuai / sudah dimutasi</span><b>${cnt(/^Sesuai/)}</b></div><div class="card kpi warn"><span>Lebih dari DBR</span><b>${cnt(/^Lebih/)}</b></div><div class="card kpi bad"><span>Kurang / tidak ditemukan</span><b>${cnt(/^Kurang|^Tidak|^Tercatat/)}</b></div><div class="card kpi warn"><span>Belum tercatat di DBR</span><b>${cnt(/^Belum/)}</b></div></div>
+ <div class="card mt"><div class="scroll"><table class="stack"><thead><tr><th>Barang (DBR 2026)</th><th>Barang (lapangan)</th><th class="num">DBR</th><th class="num">Lapangan</th><th>Status</th><th>Lokasi di sistem aset</th><th>Tindak lanjut</th></tr></thead><tbody>${rk.map(r=>`<tr><td>${esc(r.dbrNama)}</td><td><b>${esc(r.lapNama)}</b>${r.ket?`<div class="sub">${esc(r.ket)}</div>`:''}</td><td class="num">${r.dbr??'–'}</td><td class="num">${r.lap??'–'}</td><td><span class="tag ${stCls(r.status||'')}">${esc(r.status)}</span></td><td>${esc(r.lokasi)}</td><td>${esc(r.tl)}</td></tr>`).join('')}</tbody></table></div><p class="note">Lokasi di sistem aset diambil dari Laporan List Asset; banyak aset yang di DBR tercatat di Auditorium masih berlokasi di ruangan lain pada sistem aset.</p></div>`};
+
+V.pemeliharaan=()=>`<div class="top"><div><h1>Pemeliharaan & masa manfaat</h1><p>Umur aset dibandingkan masa manfaat (umur ekonomis di Laporan List Asset).</p></div></div>
+ <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>Jenis barang</th><th>Kategori sistem aset</th><th class="num">Tahun</th><th>Umur vs masa manfaat</th><th class="num">RR</th><th class="num">RB</th><th>Rekomendasi</th></tr></thead><tbody>${D.pem.map(p=>{const pk=typeof p.pakai==='number'?p.pakai:null;return `<tr><td><b>${esc(p.nama)}</b><div class="sub">${esc(p.kel)}</div></td><td>${esc(p.kat)}</td><td class="num">${esc(p.th??'-')}</td><td style="min-width:150px">${pk!==null?`<div class="row sub"><span>${p.umur} / ${p.mm} thn</span><span>sisa ${p.sisa}</span></div><div class="bar"><i style="width:${Math.min(pk,1)*100}%;background:${pk>=.8?'var(--rb)':pk>=.5?'var(--rr)':'var(--g)'}"></i></div>`:'<span class="sub">data belum ada</span>'}</td><td class="num">${p.rr||0}</td><td class="num">${p.rb||0}</td><td>${esc(p.rekom)}</td></tr>`}).join('')}</tbody></table></div>
+ <p class="note">Frekuensi pemakaian, riwayat, dan jadwal pemeliharaan belum tersedia (lihat Catatan Data). Usulan: pemeriksaan fisik ruangan setiap awal libur semester, saat perpindahan barang paling sedikit, agar kerusakan bisa ditangani sebelum semester baru.</p></div>`;
+
+V.catatan=()=>`<div class="top"><div><h1>${D.cat.length} hal belum dapat dipastikan</h1><p>Batas data laporan ini; konfirmasi ke Sarpras belum dapat dilakukan selama penyusunan.</p></div></div>
+ <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">${D.cat.map((c,i)=>`<div class="card"><span class="tag gr">${i+1}</span><h2 style="margin-top:8px">${esc(c.topik)}</h2><p class="sub">${esc(c.ada)}</p><p><b>Belum pasti:</b> ${esc(c.blm)}</p><p><b>Rekomendasi:</b> ${esc(c.rek)}</p><p class="sub">Konfirmasi ke ${esc(c.src)} · dampak: ${esc(c.dmp)}</p></div>`).join('')}</div>`;
+
+let FR={room:'V02-0105',mode:'dbr',tgl:'',kiri:'',kanan:''};
+function roomList(){const m=new Map();for(const r of D.dbrAll){if(!m.has(r[1]))m.set(r[1],{kode:r[1],lama:r[0],nama:r[2],ged:r[3]})}return[...m.values()].sort((a,b)=>a.kode.localeCompare(b.kode))}
+function formRows(){if(FR.room==='V02-0105'&&FR.mode==='lap'){return Object.values(groups()).filter(x=>x.kat==='DBR').map(x=>{const d=D.dbr.find(b=>b.kel===x.kel)||{};return{nup:d.nup&&!/Tidak|^-$/.test(d.nup)?d.nup:'-',nama:x.nama+(d.spek?' — '+d.spek:''),th:'',n:x.n,kond:x.rb?`Baik ${x.b}, RR ${x.rr}, RB ${x.rb}`:x.rr?`Baik ${x.b}, RR ${x.rr}`:'Baik',ket:d.ket||''}})}
+ return D.dbrAll.filter(r=>r[1]===FR.room).map(r=>({nup:r[9],nama:r[4],th:r[8],n:r[5],kond:r[7],ket:r[10]}))}
+V.formulir=()=>{const rooms=roomList();const R=rooms.find(r=>r.kode===FR.room)||rooms[0];const rows=formRows();
+ return `<div class="top"><div><h1>Terbitkan formulir DBR</h1><p>Pilih ruangan; formulir tersusun otomatis dari data DBR Sekolah Vokasi 2026.</p></div></div>
+ <div class="card"><div class="row" style="flex-wrap:wrap;justify-content:start;gap:10px"><select id="fr_room" aria-label="Ruangan">${rooms.map(r=>`<option value="${esc(r.kode)}" ${r.kode===FR.room?'selected':''}>${esc(r.kode)} · ${esc(r.nama)} (${esc(r.ged)})</option>`).join('')}</select>${FR.room==='V02-0105'?`<div class="chips"><button class="chip ${FR.mode==='dbr'?'on':''}" data-m="dbr">Versi DBR 2026</button><button class="chip ${FR.mode==='lap'?'on':''}" data-m="lap">Versi hasil pemeriksaan</button></div>`:''}<input class="inp" id="fr_tgl" placeholder="Tanggal, mis. 1 Januari 2027" value="${esc(FR.tgl)}"><button class="btn" id="print">Cetak / PDF</button><button class="btn ghost" id="copy">Salin tabel</button></div><p class="note" id="fmsg">${inFrame?'Cetak aktif setelah web di-hosting; di pratinjau ini gunakan Salin tabel lalu tempel ke Excel.':''}</p></div>
+ <div class="scroll mt"><div class="form-dbr" id="fdbr"><div class="wm">DRAF</div><p style="font:11px sans-serif;color:#666;margin:0 0 8px">Draf dari prototipe tugas PBMN, bukan dokumen resmi.</p><div class="kop"><b>KEMENTERIAN PENDIDIKAN TINGGI, SAINS, DAN TEKNOLOGI</b><b>UNIVERSITAS PADJADJARAN</b><b>SEKOLAH VOKASI</b><small>Jalan Ir. Soekarno Km. 21 Jatinangor, Sumedang 45363</small></div>
+ <h3>DAFTAR BARANG RUANGAN</h3><div class="id"><span>Nama Ruang: <b>${esc(R.nama)}</b></span><span>Kode Ruang Baru: <b>${esc(R.kode)}</b></span><span>Dir/Fak/Unit: <b>Sekolah Vokasi</b></span><span>Kode Ruang Lama: <b>${esc(R.lama)}</b></span><span>Nama Gedung: <b>${esc(R.ged)}</b></span><span>${FR.mode==='lap'&&R.kode==='V02-0105'?'Sumber: <b>hasil pemeriksaan fisik</b>':'Sumber: <b>DBR 2026</b>'}</span></div>
+ <table id="ftab"><thead><tr><th>No</th><th>NUP</th><th>Merk/Type</th><th>Tahun Perolehan</th><th>Jumlah</th><th>Kondisi</th><th>Keterangan</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td style="text-align:center">${i+1}</td><td>${esc(r.nup)}</td><td>${esc(r.nama)}</td><td style="text-align:center">${esc(r.th)}</td><td style="text-align:center">${esc(r.n)}</td><td>${esc(r.kond)}</td><td>${esc(r.ket)}</td></tr>`).join('')}</tbody></table>
+ <p style="font-size:12px;margin-top:10px">Tidak dibenarkan memindahkan barang yang ada pada daftar ini tanpa sepengetahuan Penanggung Jawab Unit Kuasa Pengguna Barang dan Penanggung Jawab Ruangan.</p>
+ <div class="ttd"><div><span>Mengetahui,<br>Manajer Sumber Daya, Perencanaan dan Informasi</span><span>(..............................)<br>NIP.</span></div><div><span>${esc(FR.tgl?'Jatinangor, '+FR.tgl:'Jatinangor, ....................')}<br>Penanggung Jawab Ruangan,<br>Koordinator Urusan Sarana & Prasarana</span><span>(..............................)<br>NIP.</span></div></div></div></div>`};
+
+let ADU=null;
+V.aduan=()=>{const pre=CONFIG.FORM_PREFILL?CONFIG.FORM_PREFILL+encodeURIComponent(CONFIG.FORM_RUANG):'';const link=pre||CONFIG.FORM_URL;const emb=pre?pre.replace('viewform?','viewform?embedded=true&'):'';
+ const sample=[{t:'2026-12-09',r:'Auditorium / V02-0105',j:'Rusak',b:'Kursi K45',s:'Diproses'},{t:'2026-12-08',r:'Auditorium / V02-0105',j:'Kurang',b:'Mic wireless',s:'Diterima'},{t:'2026-12-03',r:'Auditorium / V02-0105',j:'Rusak',b:'Remote AC R2',s:'Selesai'}];
+ const rows=ADU||sample;
+ return `<div class="top"><div><h1>Aduan aset rusak, hilang, atau kurang</h1><p>Untuk seluruh civitas Sekolah Vokasi. Aduan masuk ke Sarpras dan statusnya bisa dipantau di sini.</p></div>${link?`<a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Buka formulir di tab baru</a>`:''}</div>
+ <div class="grid two"><div class="card" style="padding:0;overflow:hidden">${emb?`<iframe src="${esc(emb)}" title="Formulir aduan aset" style="width:100%;height:1500px;border:0;display:block;background:#fff" loading="lazy">Memuat formulir…</iframe>`:'<p style="padding:18px">Google Form belum dihubungkan.</p>'}</div>
+ <div class="grid" style="align-content:start"><div class="card"><h2>Alur penanganan</h2><ol class="sub" style="padding-left:18px;margin:8px 0 0"><li><b>Diterima</b>: Sarpras mendapat notifikasi aduan baru.</li><li><b>Diproses</b>: barang dicek, lalu diperbaiki atau diganti.</li><li><b>Selesai</b>: kondisi barang di data inventaris diperbarui.</li></ol><p class="note">Kerusakan yang tidak terlapor ditangkap saat pemeriksaan fisik berkala setiap awal libur semester.</p></div>
+ ${link?`<div class="card"><h2>QR aduan ruangan</h2><div class="qrbox"><div id="aqr" class="rqr"></div><p class="sub" style="margin:0">Tempel di pintu ${esc(CONFIG.FORM_RUANG)}. Pindai untuk langsung membuka formulir dengan ruangan sudah terisi.</p></div></div>`:''}
+ <div class="card"><div class="row"><h2>Status aduan</h2></div>${ADU?'':'<p class="sub" style="margin:6px 0 0">Contoh tampilan · data nyata muncul setelah spreadsheet jawaban dihubungkan</p>'}<div class="scroll mt"><table class="stack"><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Status</th></tr></thead><tbody>${rows.map(a=>`<tr><td class="num">${tgl(a.t)}</td><td>${esc(a.b)}<div class="sub">${esc(a.r)}</div></td><td>${esc(a.j)}</td><td><span class="tag ${/selesai/i.test(a.s)?'':/proses/i.test(a.s)?'rr':'bl'}">${esc(a.s||'Diterima')}</span></td></tr>`).join('')}</tbody></table></div><p class="note">Nama dan email pelapor tidak ditampilkan.</p></div></div></div>`};
+async function loadAduan(){if(!CONFIG.ADUAN_CSV||ADU)return;try{const rows=parseCSV(await (await fetch(CONFIG.ADUAN_CSV,{cache:'no-store'})).text());const H=rows[0].map(h=>h.toLowerCase());const f=k=>H.findIndex(h=>h.includes(k));const[it,ir,ij,ib,is]=[f('timestamp')>=0?f('timestamp'):0,f('ruang'),f('jenis'),f('barang'),f('status')];
+ ADU=rows.slice(1).filter(r=>r.length>1).map(r=>{const d=(r[it]||'').split(/[ /]/);return{t:d.length>2?`${d[2]}-${d[1].padStart(2,'0')}-${d[0].padStart(2,'0')}`:r[it],r:r[ir],j:r[ij],b:r[ib],s:is>=0?r[is]:''}}).reverse();if(cur==='aduan')route()}catch(e){}}
+
+/* ---- detail drawer ---- */
+function openUnit(code){const u=U.find(x=>x.kode===code)||U.find(x=>x.kel===code);if(!u){$('#main').insertAdjacentHTML('afterbegin','<div class="card" style="margin-bottom:12px">Kode tidak ditemukan.</div>');return}
+ const sib=U.filter(x=>x.kel===u.kel);const id=driveId(u.foto);
+ $('#dpanel').innerHTML=`<button class="x" id="dx" aria-label="Tutup">×</button><span class="tag">${esc(u.kat)}</span><h2 style="font-size:22px;margin-top:8px">${esc(u.nama)}</h2><p class="sub">${esc(u.kode)}</p>
+ <dl class="dl"><dt>Kondisi</dt><dd>${ktag(u.kond)}</dd><dt>Varian</dt><dd>${esc(u.var||'-')}</dd><dt>Posisi standar</dt><dd>${esc(u.pos||'-')}</dd><dt>Level</dt><dd>${esc(u.lvl||'-')}</dd><dt>Tanggal cek</dt><dd>${tgl(u.tgl)}</dd><dt>Satu jenis</dt><dd>${sib.length} unit · ${sib.filter(x=>/rusak/i.test(x.kond)).length} rusak</dd>${u.cat?`<dt>Catatan</dt><dd>${esc(u.cat)}</dd>`:''}</dl>
+ <div class="qrbox"><div id="qr"></div><div class="sub">QR kode unit<br>tempel di barang<br><button class="btn ghost mt" id="seeD">Lihat di denah</button></div></div>
+ ${id?`<div class="photo">${inFrame?'':`<img alt="Foto ${esc(u.nama)}" src="https://drive.google.com/thumbnail?id=${esc(id)}&sz=w800" onerror="this.remove()">`}</div><p><a href="${esc(u.foto)}" target="_blank" rel="noopener">Buka foto di Google Drive</a></p>`:''}`;
+ try{new QRCode($('#qr'),{text:(CONFIG.BASE_URL?CONFIG.BASE_URL.replace(/#.*$/,'')+'#':'')+u.kode,width:150,height:150,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('#qr').textContent=u.kode}
+ $('#drawer').classList.add('open');$('#dx').onclick=closeD;$('#seeD').onclick=()=>{Q=u.kel==='V02-0105-01'?u.pos:u.nama;closeD();location.hash='denah'};$('#dx').focus()}
+function closeD(){$('#drawer').classList.remove('open')}
+$('#drawer').addEventListener('click',e=>{if(e.target.id==='drawer')closeD()});document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
+
+/* ---- router & events ---- */
+let cur='dashboard';
+function route(){if(!D)return;const h=decodeURIComponent(location.hash.slice(1));if(/^V\d{2}-\d{4}-\d{2}/.test(h)){if(!V[cur])cur='dashboard';render();openUnit(h);return}cur=V[h]?h:'dashboard';render();if(cur==='aduan')loadAduan()}
+function render(){document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===cur));$('#main').innerHTML=V[cur]();if(cur==='aduan'&&$('#aqr')){$('#aqr').innerHTML='';try{new QRCode($('#aqr'),{text:CONFIG.FORM_PREFILL+encodeURIComponent(CONFIG.FORM_RUANG),width:140,height:140,correctLevel:QRCode.CorrectLevel.L})}catch(e){}}if(cur==='dashboard'&&Q){const h=ranked(Q);if(h.length)drawQR($('#rqr'),h[Math.min(SEL,h.length-1)].kode)}}
+addEventListener('hashchange',route);
+let scanner=null;
+$('#main').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='sf'){Q=$('#q').value.trim();SEL=0;render()}if(e.target.id==='mf'){const k=$('#mk').value.trim().toUpperCase();if(k)location.hash=k}});
+$('#main').addEventListener('change',e=>{const t=e.target;if(t.id==='fk')F.kat=t.value;if(t.id==='fc')F.kond=t.value;if(t.id==='fg')F.kel=t.value;if(t.id==='fr_room'){FR.room=t.value;FR.mode='dbr'}if(t.id==='fr_tgl')FR.tgl=t.value;if(['fk','fc','fg','fr_room','fr_tgl'].includes(t.id))render();if(t.id==='qf'&&t.files[0])scanFile(t.files[0])});
+$('#main').addEventListener('click',async e=>{const t=e.target.closest('[data-k],[data-u],[data-m],[data-sel],#clr,#fr,#print,#copy,#cam');if(!t)return;
+ if(t.dataset.sel){SEL=+t.dataset.sel;const y=scrollY;render();scrollTo(0,y);return}
+ if(t.id==='clr'){Q='';SEL=0;render();return}
+ if(t.dataset.k){location.hash=t.dataset.k.length>11?t.dataset.k:(U.find(u=>u.kel===t.dataset.k)||{}).kode||''}
+ else if(t.dataset.u)location.hash=t.dataset.u;
+ else if(t.dataset.m){FR.mode=t.dataset.m;render()}
+ else if(t.id==='fr'){F={kat:'',kond:'',kel:''};Q='';render()}
+ else if(t.id==='print'){try{window.print()}catch(err){$('#fmsg').textContent='Cetak tidak tersedia di pratinjau ini.'}}
+ else if(t.id==='copy'){const txt=[...$('#ftab').rows].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);$('#fmsg').textContent='Tabel tersalin. Tempel di Excel atau Google Sheets.'}catch(err){$('#fmsg').textContent='Tidak bisa menyalin otomatis; blok tabel lalu salin manual.'}}
+ else if(t.id==='cam')startCam()});
+function loadLib(){return window.Html5Qrcode?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';s.onload=ok;s.onerror=no;document.body.appendChild(s)})}
+const gotCode=txt=>{const m=String(txt).match(/V\d{2}-\d{4}-\d{2}(-\d{3})?/i);if(m){if(scanner)scanner.stop().catch(()=>{});location.hash=m[0].toUpperCase()}else $('#scanmsg').textContent='QR terbaca, tetapi bukan kode unit: '+txt};
+async function startCam(){try{await loadLib();scanner=new Html5Qrcode('reader');await scanner.start({facingMode:'environment'},{fps:10,qrbox:220},gotCode,()=>{})}catch(e){$('#scanmsg').textContent='Kamera tidak dapat dibuka. Gunakan Unggah foto QR atau ketik kode.'}}
+async function scanFile(file){try{await loadLib();const h=new Html5Qrcode('reader');gotCode(await h.scanFile(file,false))}catch(e){$('#scanmsg').textContent='QR tidak terbaca dari foto. Coba foto lebih dekat dan terang.'}}
+load();
+}
+</script>
+</body>
+</html>
